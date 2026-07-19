@@ -388,6 +388,17 @@ Run Code is rate-limited more loosely since it's the primary iteration loop, but
 
 ---
 
+## 🧭 Architecture Review Notes
+
+This project went through a deep architecture review covering distributed-systems correctness and production-hardening concerns. Two findings are called out explicitly here since they shape how the Kafka pipeline and webhook layer are meant to be read:
+
+| Concern | Status | Reasoning |
+|---|---|---|
+| **Kafka consumer idempotency** | ✅ Implemented | The `judge0-worker.js` consumer dedupes on `(submissionId, testcaseId)` before writing a verdict, so a Judge0 webhook retry (up to `JUDGE0_MAX_RETRIES`) can never double-count a testcase or corrupt the "all testcases completed" check. |
+| **Judge0 webhook authentication** | ⚠️ Intentionally not implemented | The webhook callback route (`webhookRoutes.js`) does not currently verify the caller with a shared secret or signature. This is a deliberate scope decision, not an oversight: CompileX is a college/portfolio project rather than a SaaS product handling real user traffic at scale, so the added complexity of signing and verifying every Judge0 callback wasn't prioritized over the core execution/streaming pipeline. In a production SaaS deployment, this would be the first thing to close — a shared-secret header or IP allowlist on the callback route. |
+
+---
+
 ## 🛠️ Problem Management System
 
 The most distinctive part of CompileX's admin tooling: **problems are authored from a signature, not from hand-written harness code.**
