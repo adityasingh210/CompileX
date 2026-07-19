@@ -1,0 +1,203 @@
+#include <bits/stdc++.h>
+using namespace std;
+
+// ================= Special node definitions =================
+struct ListNode {
+    int val;
+    ListNode *next;
+    ListNode() : val(0), next(nullptr) {}
+    ListNode(int x) : val(x), next(nullptr) {}
+    ListNode(int x, ListNode *next) : val(x), next(next) {}
+};
+
+struct TreeNode {
+    int val;
+    TreeNode *left;
+    TreeNode *right;
+    TreeNode() : val(0), left(nullptr), right(nullptr) {}
+    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}
+    TreeNode(int x, TreeNode *left, TreeNode *right) : val(x), left(left), right(right) {}
+};
+
+// ================= Minimal JSON value =================
+struct Json {
+    enum Type { NUL, BOOL, NUM, STR, ARR } type = NUL;
+    bool b = false;
+    double num = 0;
+    string str;
+    vector<Json> arr;
+};
+
+struct JsonParser {
+    const string &s;
+    size_t i = 0;
+    JsonParser(const string &s) : s(s) {}
+
+    void skipWs() { while (i < s.size() && isspace((unsigned char)s[i])) i++; }
+
+    Json parse() {
+        skipWs();
+        Json j;
+        if (i >= s.size()) return j;
+        char c = s[i];
+        if (c == '[') {
+            i++;
+            j.type = Json::ARR;
+            skipWs();
+            if (i < s.size() && s[i] == ']') { i++; return j; }
+            while (true) {
+                j.arr.push_back(parse());
+                skipWs();
+                if (i < s.size() && s[i] == ',') { i++; continue; }
+                break;
+            }
+            skipWs();
+            if (i < s.size() && s[i] == ']') i++;
+        } else if (c == '"') {
+            i++;
+            string out;
+            while (i < s.size() && s[i] != '"') {
+                if (s[i] == '\\' && i + 1 < s.size()) { i++; out += s[i]; }
+                else out += s[i];
+                i++;
+            }
+            i++;
+            j.type = Json::STR;
+            j.str = out;
+        } else if (c == 't' || c == 'f') {
+            bool val = (c == 't');
+            i += val ? 4 : 5;
+            j.type = Json::BOOL;
+            j.b = val;
+        } else if (c == 'n') {
+            i += 4;
+            j.type = Json::NUL;
+        } else {
+            size_t start = i;
+            while (i < s.size() && (isdigit((unsigned char)s[i]) || s[i]=='-' || s[i]=='+' || s[i]=='.' || s[i]=='e' || s[i]=='E')) i++;
+            j.type = Json::NUM;
+            j.num = stod(s.substr(start, i - start));
+        }
+        return j;
+    }
+};
+
+inline Json parseJson(const string &s) {
+    JsonParser p(s);
+    return p.parse();
+}
+
+// ================= Generic Json -> T conversion =================
+// Uses partial specialization so vector<vector<vector<T>>> etc. recurse automatically.
+template<typename T> struct FromJsonImpl;
+
+inline int jint(const Json &j) { return (int)llround(j.num); }
+
+template<> struct FromJsonImpl<int> { static int get(const Json &j) { return jint(j); } };
+template<> struct FromJsonImpl<long long> { static long long get(const Json &j) { return (long long)llround(j.num); } };
+template<> struct FromJsonImpl<float> { static float get(const Json &j) { return (float)j.num; } };
+template<> struct FromJsonImpl<double> { static double get(const Json &j) { return j.num; } };
+template<> struct FromJsonImpl<bool> { static bool get(const Json &j) { return j.b; } };
+template<> struct FromJsonImpl<char> { static char get(const Json &j) { return j.str.empty() ? '\0' : j.str[0]; } };
+template<> struct FromJsonImpl<string> { static string get(const Json &j) { return j.str; } };
+
+template<typename T>
+struct FromJsonImpl<vector<T>> {
+    static vector<T> get(const Json &j) {
+        vector<T> res;
+        for (auto &e : j.arr) res.push_back(FromJsonImpl<T>::get(e));
+        return res;
+    }
+};
+
+inline ListNode* buildList(const Json &j) {
+    ListNode dummy(0);
+    ListNode *cur = &dummy;
+    for (auto &e : j.arr) {
+        cur->next = new ListNode(jint(e));
+        cur = cur->next;
+    }
+    return dummy.next;
+}
+
+inline TreeNode* buildTree(const Json &j) {
+    if (j.arr.empty()) return nullptr;
+    vector<TreeNode*> nodes(j.arr.size(), nullptr);
+    for (size_t k = 0; k < j.arr.size(); k++)
+        if (j.arr[k].type != Json::NUL) nodes[k] = new TreeNode(jint(j.arr[k]));
+    int idx = 1;
+    queue<int> q;
+    if (nodes[0]) q.push(0);
+    while (!q.empty() && idx < (int)nodes.size()) {
+        int cur = q.front(); q.pop();
+        if (idx < (int)nodes.size()) {
+            nodes[cur]->left = nodes[idx];
+            if (nodes[idx]) q.push(idx);
+            idx++;
+        }
+        if (idx < (int)nodes.size()) {
+            nodes[cur]->right = nodes[idx];
+            if (nodes[idx]) q.push(idx);
+            idx++;
+        }
+    }
+    return nodes[0];
+}
+
+template<> struct FromJsonImpl<ListNode*> { static ListNode* get(const Json &j) { return buildList(j); } };
+template<> struct FromJsonImpl<TreeNode*> { static TreeNode* get(const Json &j) { return buildTree(j); } };
+
+template<typename T> T fromJson(const Json &j) { return FromJsonImpl<T>::get(j); }
+
+// ================= Serialization: T -> string =================
+inline string toStr(int v) { return to_string(v); }
+inline string toStr(long long v) { return to_string(v); }
+inline string toStr(float v) { ostringstream o; o << v; return o.str(); }
+inline string toStr(double v) { ostringstream o; o << v; return o.str(); }
+inline string toStr(bool v) { return v ? "true" : "false"; }
+inline string toStr(char v) { return string("\"") + v + "\""; }
+inline string toStr(const string &v) { return "\"" + v + "\""; }
+
+template<typename T>
+string toStr(const vector<T> &v) {
+    string out = "[";
+    for (size_t k = 0; k < v.size(); k++) {
+        out += toStr(v[k]);
+        if (k + 1 < v.size()) out += ",";
+    }
+    out += "]";
+    return out;
+}
+
+inline string toStr(ListNode* head) {
+    string out = "[";
+    while (head) {
+        out += to_string(head->val);
+        if (head->next) out += ",";
+        head = head->next;
+    }
+    out += "]";
+    return out;
+}
+
+inline string toStr(TreeNode* root) {
+    if (!root) return "[]";
+    vector<string> vals;
+    queue<TreeNode*> q;
+    q.push(root);
+    while (!q.empty()) {
+        TreeNode *cur = q.front(); q.pop();
+        if (!cur) { vals.push_back("null"); continue; }
+        vals.push_back(to_string(cur->val));
+        q.push(cur->left);
+        q.push(cur->right);
+    }
+    while (!vals.empty() && vals.back() == "null") vals.pop_back();
+    string out = "[";
+    for (size_t k = 0; k < vals.size(); k++) {
+        out += vals[k];
+        if (k + 1 < vals.size()) out += ",";
+    }
+    out += "]";
+    return out;
+}

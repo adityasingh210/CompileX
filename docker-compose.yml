@@ -1,0 +1,32 @@
+services:
+
+  backend:
+    build: ./backend
+
+    container_name: compilex-backend
+
+    ports:
+      - "3000:3000"
+
+    env_file:
+      - ./backend/.env
+
+    restart: unless-stopped
+
+  worker:
+    build: ./backend
+
+    command: npm run worker
+
+    container_name: compilex-worker
+
+    env_file:
+      - ./backend/.env
+
+  frontend:
+    build: ./frontend
+
+    container_name: compilex-frontend
+
+    ports:
+      - "5173:80"

@@ -1,0 +1,28 @@
+{
+  "twoSum": {
+    "functionName": "twoSum",
+    "params": [
+      { "name": "nums", "type": "int[]" },
+      { "name": "target", "type": "int" }
+    ],
+    "returnType": "int[]"
+  },
+  "matrixSum": {
+    "functionName": "matrixSum",
+    "params": [{ "name": "grid", "type": "int[][]" }],
+    "returnType": "int"
+  },
+  "addTwoNumbers": {
+    "functionName": "addTwoNumbers",
+    "params": [
+      { "name": "l1", "type": "ListNode" },
+      { "name": "l2", "type": "ListNode" }
+    ],
+    "returnType": "ListNode"
+  },
+  "maxDepth": {
+    "functionName": "maxDepth",
+    "params": [{ "name": "root", "type": "TreeNode" }],
+    "returnType": "int"
+  }
+}
